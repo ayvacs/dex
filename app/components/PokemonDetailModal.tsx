@@ -131,6 +131,27 @@ function useEscapeKey(onClose: () => void)
     }, [onClose]);
 }
 
+// Locks page scrolling while the modal is open and restores it on close.
+function useLockBodyScroll()
+{
+    useEffect(() => {
+        let previousOverflow: string;
+
+        // This function gets invoked when the modal is
+        // added to the dom.
+        (() => {
+            previousOverflow = document.body.style.overflow;
+            document.body.style.overflow = "hidden";
+        })();
+
+        // This function gets invoked when the modal is
+        // removed from the dom.
+        return () => {
+            document.body.style.overflow = previousOverflow;
+        };
+    }, []);
+}
+
 
 // ==============================
 // Subcomponents
@@ -544,6 +565,7 @@ export function PokemonDetailModal({
     const [isShiny, setIsShiny] = useState(false);
 
     useEscapeKey(onClose);
+    useLockBodyScroll();
 
     if (!fontsReady)
         return null;
@@ -558,7 +580,7 @@ export function PokemonDetailModal({
             aria-modal="true"
             aria-label={`${pokemon.name} details`}
             onClick={onClose}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+            className="fixed inset-0 z-50 flex items-center justify-center overscroll-none bg-black/60 p-4 backdrop-blur-xs">
             <div
                 onClick={(e) => e.stopPropagation()}
                 style={{ borderColor: primaryStyle.badgeBg }}
