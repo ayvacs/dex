@@ -1,5 +1,5 @@
 "use client";
-// Renders the invisible Pokédex grid and manages the selected Pokémon popup card
+// Renders the Pokédex grid and manages the selected Pokémon popup card
 
 
 // ==============================
@@ -37,7 +37,7 @@ function PokemonCard({ item, onClick }: { item: PokemonItem; onClick: () => void
         type="button"
         onClick={onClick}
         style={{ backgroundColor: primaryStyle.cardBg }}
-        className="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl p-3 transition-transform duration-150 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2">
+        className="flex w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl p-2 transition-transform duration-150 hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 sm:p-3">
 
             {/* Give it a dex number */}
             <span className="text-xs font-semibold opacity-70">
@@ -59,43 +59,17 @@ function PokemonCard({ item, onClick }: { item: PokemonItem; onClick: () => void
     </button>);
 }
 
-// Get one cell
-function GridCell({ item, onSelect }: { item: PokemonItem | undefined; onSelect: (item: PokemonItem) => void }) {
-    return (<td className="border-0 bg-transparent p-2 text-center align-top">
-        {item && <PokemonCard item={item} onClick={() => onSelect(item)} />}
-    </td>);
-}
-
-// Get one row
-function GridRow({ pokemon, columns, rowIndex, onSelect }: {
-    pokemon: PokemonItem[];
-    columns: number;
-    rowIndex: number;
-    onSelect: (item: PokemonItem) => void;
-}) {
-    return (<tr className="border-0 bg-transparent">
-        {Array.from({ length: columns }, (_, colIndex) => (
-            <GridCell key={colIndex} item={pokemon[rowIndex * columns + colIndex]} onSelect={onSelect} />
-        ))}
-    </tr>);
-}
-
-
-// Renders a single generation heading and its Pokédex grid table.
-function GenerationTable({
+// Renders a single generation heading and its responsive Pokédex card grid.
+function GenerationGrid({
     section,
-    columns,
     className,
     onSelect,
 }: {
     section: GenerationSection;
-    columns: number;
     className: string;
     onSelect: (item: PokemonItem) => void;
 })
 {
-    const rowCount = Math.ceil(section.items.length / columns);
-
     return (
         <section>
             <div className="mb-2 flex items-baseline justify-between gap-2 px-2">
@@ -113,19 +87,15 @@ function GenerationTable({
             </div>
 
             {/* This is the table that always shows in the body. */}
-            <table className={`w-full table-fixed border-collapse border-0 bg-transparent ${className}`.trim()}>
-                <tbody>
-                    {Array.from({ length: rowCount }, (_, i) => (
-                        <GridRow
-                            key={i}
-                            pokemon={section.items}
-                            columns={columns}
-                            rowIndex={i}
-                            onSelect={onSelect}
-                        />
-                    ))}
-                </tbody>
-            </table>
+            <div className={`grid grid-cols-3 gap-2 md:grid-cols-6 md:gap-4 ${className}`.trim()}>
+                {section.items.map((item) => (
+                    <PokemonCard
+                        key={item.id}
+                        item={item}
+                        onClick={() => onSelect(item)}
+                    />
+                ))}
+            </div>
         </section>
     );
 }
@@ -138,11 +108,9 @@ function GenerationTable({
 // Renders Pokédex sections grouped by generation and manages the selected Pokémon popup card.
 export function PokedexGrid({
     sections,
-    columns,
     className,
 }: {
     sections: GenerationSection[];
-    columns: number;
     className: string;
 })
 {
@@ -160,9 +128,8 @@ export function PokedexGrid({
                             className="my-8 border-t border-neutral-200 dark:border-neutral-800"
                         />
                     )}
-                    <GenerationTable
+                    <GenerationGrid
                         section={section}
-                        columns={columns}
                         className={className}
                         onSelect={setSelected}
                     />
