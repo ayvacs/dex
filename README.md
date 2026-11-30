@@ -1,13 +1,13 @@
 <!-- Top banner -->
 <div align="center">
-    <a href="https://ave.is-a.dev/dex">
+    <a href="https://ayvacs.com/dex">
         <img
             src="https://raw.githubusercontent.com/ayvacs/dex/main/public/banner.png"
             width="100%"
             alt="Pokédex Online Banner"/>
     </a>
 </div>
-<h2><a href="https://ave.is-a.dev/dex">🔗 ave.is-a.dev/dex</a></h2>
+<h2><a href="https://ayvacs.com/dex">🔗 ayvacs.com/dex</a></h2>
 
 <!-- Shields -->
 <img
