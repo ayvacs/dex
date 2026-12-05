@@ -254,6 +254,29 @@ function buildOffenseBuckets(
         .filter((bucket) => bucket.types.length > 0);
 }
 
+function buildMatchupUrl(
+    primaryType: PokemonTypeInfo | null,
+    secondaryType: PokemonTypeInfo | null,
+    ability: string,
+    teraType: PokemonTypeInfo | null
+): URL
+{
+    const url = new URL(window.location.href);
+    
+    const params = new URLSearchParams();
+    if (primaryType)
+        params.set("primary", primaryType.name);
+    if (secondaryType)
+        params.set("secondary", secondaryType.name);
+    if (ability)
+        params.set("ability", ability);
+    if (teraType)
+        params.set("tera", teraType.name);
+
+    url.hash = params.toString();
+    return url;
+}
+
 
 // ==============================
 // Subcomponents
@@ -328,6 +351,8 @@ export function TypeMatchupCalculator({
     const [secondaryName, setSecondaryName] = useState<string>("");
     const [abilityName,   setAbilityName]   = useState<string>("");
     const [teraTypeName,  setTeraTypeName]  = useState<string>("");
+    const [urlInitialized, setUrlInitialized] = useState(false);
+    const [copyStatus, setCopyStatus] = useState("");
     const [abilityOptions, setAbilityOptions] = useState<{
         typeKey: string;
         abilities: string[];
@@ -356,6 +381,30 @@ export function TypeMatchupCalculator({
     const abilitiesError = abilityOptions.typeKey === selectedTypeKey ? abilityOptions.error : null;
     const selectedAbility = availableAbilities.includes(abilityName) ? abilityName : "";
     const hasModeledAbilityEffect = Boolean(ABILITY_TYPE_EFFECTS[selectedAbility]);
+
+    useEffect(() => {
+        function syncFromUrl()
+        {
+            const params = new URLSearchParams(window.location.hash.slice(1));
+            const primary = params.get("primary") ?? "";
+            const secondary = params.get("secondary") ?? "";
+            const tera = params.get("tera") ?? "";
+
+            setPrimaryName(typeByName.has(primary) ? primary : "");
+            setSecondaryName(
+                typeByName.has(primary) && secondary !== primary && typeByName.has(secondary)
+                    ? secondary
+                    : ""
+            );
+            setAbilityName(params.get("ability") ?? "");
+            setTeraTypeName(typeByName.has(tera) ? tera : "");
+            setUrlInitialized(true);
+        }
+
+        syncFromUrl();
+        window.addEventListener("hashchange", syncFromUrl);
+        return () => window.removeEventListener("hashchange", syncFromUrl);
+    }, [typeByName]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -394,6 +443,28 @@ export function TypeMatchupCalculator({
         void loadAbilities();
         return () => controller.abort();
     }, [selectedTypeKey]);
+
+    useEffect(() => {
+        if (!urlInitialized || abilitiesLoading)
+            return;
+
+        const url = buildMatchupUrl(primaryType, secondaryType, selectedAbility, teraType);
+        window.history.replaceState(null, "", url);
+    }, [
+        abilitiesLoading,
+        primaryType,
+        secondaryType,
+        selectedAbility,
+        teraType,
+        urlInitialized,
+    ]);
+
+    useEffect(() => {
+        if (!copyStatus)
+            return;
+        const timeout = window.setTimeout(() => setCopyStatus(""), 3000);
+        return () => window.clearTimeout(timeout);
+    }, [copyStatus]);
 
     const defenseBuckets = useMemo(() => {
         if (!defensivePrimaryType)
@@ -463,6 +534,18 @@ export function TypeMatchupCalculator({
         setSecondaryName(typeName);
     }
 
+    async function copyMatchupLink()
+    {
+        try {
+            const ability = abilitiesLoading ? abilityName : selectedAbility;
+            const url = buildMatchupUrl(primaryType, secondaryType, ability, teraType);
+            await navigator.clipboard.writeText(url.toString());
+            setCopyStatus("Link copied.");
+        } catch {
+            setCopyStatus("Could not copy link. Check clipboard permissions.");
+        }
+    }
+
     const primaryStyle = primaryType ? getTypeStyle(primaryType.name) : null;
     const isTwoSelected = Boolean(primaryType && secondaryType);
 
@@ -527,9 +610,20 @@ export function TypeMatchupCalculator({
                                 className="cursor-pointer rounded-lg border border-neutral-300 bg-white/80 px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/80 dark:hover:bg-neutral-900">
                                 Clear
                             </button>
+                            <button
+                                type="button"
+                                onClick={copyMatchupLink}
+                                className="cursor-pointer rounded-lg border border-neutral-300 bg-white/80 px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/80 dark:hover:bg-neutral-900">
+                                Copy link
+                            </button>
                         </div>
                     )}
                 </div>
+                {copyStatus && (
+                    <p role="status" className="text-xs opacity-70">
+                        {copyStatus}
+                    </p>
+                )}
 
                 {/* Type Pills */}
                 <div className="flex flex-wrap gap-1.5 border-t border-neutral-200/70 pt-3 dark:border-neutral-800/70">
