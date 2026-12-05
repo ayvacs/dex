@@ -15,8 +15,6 @@ import type { PokemonTypeInfo } from "./types";
 // Types
 // ==============================
 
-type ActiveSlot = "primary" | "secondary";
-
 interface MultiplierBucket
 {
     multiplier: number;
@@ -197,16 +195,25 @@ function buildOffenseBuckets(
 // ==============================
 
 // Renders a styled Pokémon type pill.
-function TypeBadge({ typeName }: { typeName: string })
+function TypeBadge({ typeName, onClick }: { typeName: string; onClick?: () => void })
 {
     const style = getTypeStyle(typeName);
-    return (
-        <span
+    const sharedClass = "inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize";
+
+    if (onClick)
+        return (<button
+            type="button"
+            onClick={onClick}
             style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
-            className="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold capitalize">
+            className={`${sharedClass} cursor-pointer transition-transform duration-100 hover:scale-105`}>
             {typeName}
-        </span>
-    );
+        </button>);
+
+    return (<span
+        style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
+        className={sharedClass}>
+        {typeName}
+    </span>);
 }
 
 // Renders a list of multiplier buckets (used for both Defense and Offense sections).
@@ -252,18 +259,18 @@ export function TypeMatchupCalculator({
     className?: string;
 })
 {
-    const defaultPrimary = types.find((t) => t.name === "fire")?.name ?? types[0]?.name ?? "";
-    const [primaryName, setPrimaryName] = useState<string>(defaultPrimary);
+    const [primaryName,   setPrimaryName]   = useState<string>("");
     const [secondaryName, setSecondaryName] = useState<string>("");
-    const [activeSlot, setActiveSlot] = useState<ActiveSlot>("primary");
 
     const typeByName = useMemo(
         () => new Map(types.map((t) => [t.name, t])),
         [types]
     );
 
-    const primaryType = typeByName.get(primaryName) ?? types[0] ?? null;
-    const secondaryType = secondaryName && secondaryName !== primaryName
+    const primaryType = primaryName
+        ? (typeByName.get(primaryName) ?? null)
+        : null;
+    const secondaryType = (primaryType && secondaryName && secondaryName !== primaryType.name)
         ? (typeByName.get(secondaryName) ?? null)
         : null;
 
@@ -285,217 +292,198 @@ export function TypeMatchupCalculator({
         return buildOffenseBuckets(types, secondaryType);
     }, [types, secondaryType]);
 
-    if (!primaryType)
+    if (types.length === 0)
         return <p className="p-4 text-center text-sm opacity-70">No Pokémon types available.</p>;
-
-    function handlePrimaryChange(nextName: string)
-    {
-        setPrimaryName(nextName);
-        if (nextName === secondaryName)
-            setSecondaryName("");
-    }
-
-    function handleSecondaryChange(nextName: string)
-    {
-        if (nextName === primaryName)
-            return;
-        setSecondaryName(nextName);
-    }
 
     function handleSwapTypes()
     {
-        if (!secondaryType)
+        if (!primaryType || !secondaryType)
             return;
         const prevPrimary = primaryType.name;
         setPrimaryName(secondaryType.name);
         setSecondaryName(prevPrimary);
     }
 
-    function handleQuickPick(typeName: string)
+    function handleClearTypes()
     {
-        if (activeSlot === "primary") {
-            handlePrimaryChange(typeName);
-            return;
-        }
-        if (typeName === secondaryName) {
+        setPrimaryName("");
+        setSecondaryName("");
+    }
+
+    function handleTypePillClick(typeName: string)
+    {
+        // Clicking the primary pill removes it and promotes any secondary type to primary.
+        if (primaryType && typeName === primaryType.name)
+        {
+            setPrimaryName(secondaryType?.name ?? "");
             setSecondaryName("");
             return;
         }
-        if (typeName === primaryName)
+
+        // Clicking the secondary pill removes it.
+        if (secondaryType && typeName === secondaryType.name)
+        {
+            setSecondaryName("");
             return;
+        }
+
+        // When 2 are selected, clicks on other pills do nothing.
+        if (primaryType && secondaryType)
+            return;
+
+        // When 0 are selected, clicked pill becomes Primary.
+        if (!primaryType)
+        {
+            setPrimaryName(typeName);
+            return;
+        }
+
+        // When 1 is selected, clicked pill becomes Secondary.
         setSecondaryName(typeName);
     }
 
-    const primaryStyle = getTypeStyle(primaryType.name);
+    const primaryStyle = primaryType ? getTypeStyle(primaryType.name) : null;
+    const isTwoSelected = Boolean(primaryType && secondaryType);
 
     return (
         <div className={`mx-auto flex w-full max-w-5xl flex-col gap-6 py-4 ${className}`.trim()}>
-            {/* Header & Input Controls */}
+            {/* Header & Type Pill Selector */}
             <section
-                style={{ backgroundColor: primaryStyle.cardBg }}
-                className="flex flex-col gap-4 rounded-2xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800">
+                style={primaryStyle ? { backgroundColor: primaryStyle.cardBg } : undefined}
+                className={`flex flex-col gap-4 rounded-2xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800 ${
+                    primaryStyle ? "" : "bg-neutral-50/70 dark:bg-neutral-900/60"
+                }`.trim()}>
                 <div className="flex flex-col gap-1">
                     <h1 className="text-xl font-bold sm:text-2xl">Type Matchup</h1>
-                </div>
-
-                {/* Dropdown Inputs */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <label className="flex flex-col gap-1.5">
-                        <span className="text-xs font-semibold uppercase tracking-wide opacity-75">
-                            Primary Type
-                        </span>
-                        <select
-                            aria-label="Primary Type"
-                            value={primaryType.name}
-                            onChange={(e) => handlePrimaryChange(e.target.value)}
-                            className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium capitalize focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-neutral-700 dark:bg-neutral-900">
-                            {types.map((t) => (
-                                <option key={t.name} value={t.name} className="capitalize">
-                                    {t.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-
-                    <label className="flex flex-col gap-1.5">
-                        <span className="text-xs font-semibold uppercase tracking-wide opacity-75">
-                            Secondary Type (Optional)
-                        </span>
-                        <select
-                            aria-label="Secondary Type"
-                            value={secondaryType?.name ?? ""}
-                            onChange={(e) => handleSecondaryChange(e.target.value)}
-                            className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium capitalize focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-neutral-700 dark:bg-neutral-900">
-                            <option value="">None (Single Type)</option>
-                            {types
-                                .filter((t) => t.name !== primaryType.name)
-                                .map((t) => (
-                                    <option key={t.name} value={t.name} className="capitalize">
-                                        {t.name}
-                                    </option>
-                                ))}
-                        </select>
-                    </label>
                 </div>
 
                 {/* Selected Summary & Slot Controls */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold opacity-70">Your Pokémon:</span>
-                        <TypeBadge typeName={primaryType.name} />
-                        {secondaryType && (
+                        {primaryType ? (
                             <>
-                                <span className="text-xs opacity-50">/</span>
-                                <TypeBadge typeName={secondaryType.name} />
+                                <TypeBadge
+                                    typeName={primaryType.name}
+                                    onClick={() => handleTypePillClick(primaryType.name)}
+                                />
+                                {secondaryType && (
+                                    <>
+                                        <span className="text-xs opacity-50">/</span>
+                                        <TypeBadge
+                                            typeName={secondaryType.name}
+                                            onClick={() => handleTypePillClick(secondaryType.name)}
+                                        />
+                                    </>
+                                )}
                             </>
+                        ) : (
+                            <span className="text-xs opacity-60">Select 1 or 2 types below</span>
                         )}
                     </div>
 
-                    {secondaryType && (
+                    {primaryType && (
                         <div className="flex items-center gap-2">
+                            {secondaryType && (
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={handleSwapTypes}
+                                        className="cursor-pointer rounded-lg border border-neutral-300 bg-white/80 px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/80 dark:hover:bg-neutral-900">
+                                        Swap
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSecondaryName("")}
+                                        className="cursor-pointer rounded-lg border border-neutral-300 bg-white/80 px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/80 dark:hover:bg-neutral-900">
+                                        Clear Secondary
+                                    </button>
+                                </>
+                            )}
                             <button
                                 type="button"
-                                onClick={handleSwapTypes}
+                                onClick={handleClearTypes}
                                 className="cursor-pointer rounded-lg border border-neutral-300 bg-white/80 px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/80 dark:hover:bg-neutral-900">
-                                Swap
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setSecondaryName("")}
-                                className="cursor-pointer rounded-lg border border-neutral-300 bg-white/80 px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-white dark:border-neutral-700 dark:bg-neutral-900/80 dark:hover:bg-neutral-900">
-                                Clear Secondary
+                                Clear
                             </button>
                         </div>
                     )}
                 </div>
 
-                {/* Quick-Pick Type Pills */}
-                <div className="flex flex-col gap-2 border-t border-neutral-200/70 pt-3 dark:border-neutral-800/70">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold opacity-70">Quick pick for:</span>
-                        <button
-                            type="button"
-                            onClick={() => setActiveSlot("primary")}
-                            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                                activeSlot === "primary"
-                                    ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                                    : "bg-white/70 text-neutral-700 hover:bg-white dark:bg-neutral-900/70 dark:text-neutral-300"
-                            }`}>
-                            Primary
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setActiveSlot("secondary")}
-                            className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                                activeSlot === "secondary"
-                                    ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                                    : "bg-white/70 text-neutral-700 hover:bg-white dark:bg-neutral-900/70 dark:text-neutral-300"
-                            }`}>
-                            Secondary
-                        </button>
-                    </div>
+                {/* Type Pills */}
+                <div className="flex flex-wrap gap-1.5 border-t border-neutral-200/70 pt-3 dark:border-neutral-800/70">
+                    {types.map((t) => {
+                        const style = getTypeStyle(t.name);
+                        const isPrimary = t.name === primaryType?.name;
+                        const isSecondary = t.name === secondaryType?.name;
+                        const isSelected = isPrimary || isSecondary;
+                        const isGreyedOut = isTwoSelected && !isSelected;
 
-                    <div className="flex flex-wrap gap-1.5">
-                        {types.map((t) => {
-                            const style = getTypeStyle(t.name);
-                            const isPrimary = t.name === primaryType.name;
-                            const isSecondary = t.name === secondaryType?.name;
-                            const isDisabled = activeSlot === "secondary" && isPrimary;
-
-                            return (
-                                <button
-                                    key={t.name}
-                                    type="button"
-                                    disabled={isDisabled}
-                                    onClick={() => handleQuickPick(t.name)}
-                                    style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
-                                    className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold capitalize transition-transform duration-100 hover:scale-105 disabled:cursor-not-allowed disabled:opacity-35 ${
-                                        isPrimary || isSecondary
-                                            ? "ring-2 ring-neutral-900 ring-offset-2 dark:ring-white dark:ring-offset-neutral-950"
-                                            : ""
-                                    }`}>
-                                    {t.name}
-                                </button>
-                            );
-                        })}
-                    </div>
+                        return (
+                            <button
+                                key={t.name}
+                                type="button"
+                                disabled={isGreyedOut}
+                                onClick={() => handleTypePillClick(t.name)}
+                                style={{ backgroundColor: style.badgeBg, color: style.badgeText }}
+                                className={`rounded-full px-3 py-1 text-xs font-semibold capitalize transition-transform duration-100 ${
+                                    isGreyedOut
+                                        ? "cursor-not-allowed opacity-35 grayscale"
+                                        : "cursor-pointer hover:scale-105"
+                                } ${
+                                    isSelected
+                                        ? "ring-2 ring-neutral-900 ring-offset-2 dark:ring-white dark:ring-offset-neutral-950"
+                                        : ""
+                                }`.trim()}>
+                                {t.name}
+                            </button>
+                        );
+                    })}
                 </div>
             </section>
 
-            {/* Defensive Matchups */}
-            <section className="flex flex-col gap-3">
-                <div className="flex flex-col gap-0.5 px-1">
-                    <h2 className="text-lg font-bold">Defense</h2>
-                </div>
-                <MultiplierBucketList buckets={defenseBuckets} />
-            </section>
-
-            {/* Offensive Matchups */}
-            <section className="flex flex-col gap-4">
-                <div className="flex flex-col gap-0.5 px-1">
-                    <h2 className="text-lg font-bold">Offense</h2>
-                </div>
-
-                <div className={`grid grid-cols-1 gap-6 ${secondaryType ? "lg:grid-cols-2" : ""}`}>
-                    <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-2 px-1">
-                            <TypeBadge typeName={primaryType.name} />
-                            <span className="text-xs font-semibold opacity-70">Attacking Type</span>
+            {primaryType ? (
+                <>
+                    {/* Defensive Matchups */}
+                    <section className="flex flex-col gap-3">
+                        <div className="flex flex-col gap-0.5 px-1">
+                            <h2 className="text-lg font-bold">Defense</h2>
                         </div>
-                        <MultiplierBucketList buckets={primaryOffenseBuckets} />
-                    </div>
+                        <MultiplierBucketList buckets={defenseBuckets} />
+                    </section>
 
-                    {secondaryType && (
-                        <div className="flex flex-col gap-2">
-                            <div className="flex items-center gap-2 px-1">
-                                <TypeBadge typeName={secondaryType.name} />
-                                <span className="text-xs font-semibold opacity-70">Attacking Type</span>
+                    {/* Offensive Matchups */}
+                    <section className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-0.5 px-1">
+                            <h2 className="text-lg font-bold">Offense</h2>
+                        </div>
+
+                        <div className={`grid grid-cols-1 gap-6 ${secondaryType ? "lg:grid-cols-2" : ""}`}>
+                            <div className="flex flex-col gap-2">
+                                <div className="flex items-center gap-2 px-1">
+                                    <TypeBadge typeName={primaryType.name} />
+                                    <span className="text-xs font-semibold opacity-70">Attacking Type</span>
+                                </div>
+                                <MultiplierBucketList buckets={primaryOffenseBuckets} />
                             </div>
-                            <MultiplierBucketList buckets={secondaryOffenseBuckets} />
+
+                            {secondaryType && (
+                                <div className="flex flex-col gap-2">
+                                    <div className="flex items-center gap-2 px-1">
+                                        <TypeBadge typeName={secondaryType.name} />
+                                        <span className="text-xs font-semibold opacity-70">Attacking Type</span>
+                                    </div>
+                                    <MultiplierBucketList buckets={secondaryOffenseBuckets} />
+                                </div>
+                            )}
                         </div>
-                    )}
-                </div>
-            </section>
+                    </section>
+                </>
+            ) : (
+                <p className="rounded-2xl border border-dashed border-neutral-300 p-8 text-center text-sm opacity-70 dark:border-neutral-700">
+                    Click one or two types to view defensive and offensive matchups!
+                </p>
+            )}
         </div>
     );
 }
