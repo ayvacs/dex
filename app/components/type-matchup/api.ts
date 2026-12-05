@@ -20,13 +20,16 @@ import type {
 // Helpers
 // ==============================
 
-// Fetches JSON from a PokeAPI endpoint with Next.js revalidation caching.
-async function fetchCachedJson<T>(url: string, label: string): Promise<T>
+// Fetches JSON from PokeAPI, using Next.js revalidation on the server.
+async function fetchCachedJson<T>(url: string, label: string, signal?: AbortSignal): Promise<T>
 {
-    const response = await fetch(url, {
-        method: "GET",
-        next: { revalidate: REVALIDATE_SECONDS },
-    });
+    const response = typeof window === "undefined"
+        ? await fetch(url, {
+              method: "GET",
+              next: { revalidate: REVALIDATE_SECONDS },
+              signal,
+          })
+        : await fetch(url, { method: "GET", signal });
     if (!response.ok)
         throw new Error(`Failed to fetch ${label} (${response.status})`);
 
@@ -98,14 +101,18 @@ export async function fetchAllTypes(): Promise<TypeMatchupLoadResult>
 }
 
 // Fetches abilities from Pokémon that have every selected type.
-export async function fetchAbilitiesForTypes(typeNames: string[]): Promise<string[]>
+export async function fetchAbilitiesForTypes(typeNames: string[], signal?: AbortSignal): Promise<string[]>
 {
     if (typeNames.length < 1 || typeNames.length > 2 || new Set(typeNames).size !== typeNames.length)
         throw new Error("Select one or two different Pokémon types");
 
     const typeDetails = await Promise.all(
         typeNames.map((name) =>
-            fetchCachedJson<TypeDetailApiResponse>(`${TYPE_LIST_URL}${encodeURIComponent(name)}/`, `type ${name}`)
+            fetchCachedJson<TypeDetailApiResponse>(
+                `${TYPE_LIST_URL}${encodeURIComponent(name)}/`,
+                `type ${name}`,
+                signal
+            )
         )
     );
     if (typeDetails.some((type) => type.id >= 10000 || !hasBattleDamageRelations(type.damage_relations)))
@@ -134,7 +141,7 @@ export async function fetchAbilitiesForTypes(typeNames: string[]): Promise<strin
         const batch = matchingPokemon.slice(index, index + 12);
         const pokemonDetails = await Promise.all(
             batch.map(({ url }) =>
-                fetchCachedJson<PokemonAbilityApiResponse>(url, "Pokémon abilities")
+                fetchCachedJson<PokemonAbilityApiResponse>(url, "Pokémon abilities", signal)
             )
         );
         for (const pokemon of pokemonDetails)

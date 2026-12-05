@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { getTypeStyle } from "../pokedex/typeStyles";
+import { fetchAbilitiesForTypes } from "./api";
 import type { PokemonTypeInfo } from "./types";
 
 
@@ -365,26 +366,19 @@ export function TypeMatchupCalculator({
         {
             try
             {
-                const response = await fetch(
-                    `/api/type-matchup/abilities?types=${encodeURIComponent(selectedTypeKey)}`,
-                    { signal: controller.signal }
+                const abilities = await fetchAbilitiesForTypes(
+                    selectedTypeKey.split(","),
+                    controller.signal
                 );
-                const payload = await response.json() as { abilities?: unknown; error?: unknown };
-                if (!response.ok)
-                    throw new Error(
-                        typeof payload.error === "string" ? payload.error : "Failed to load abilities"
-                    );
-                const payloadAbilities: unknown = payload.abilities;
-                if (!Array.isArray(payloadAbilities)
-                 || !payloadAbilities.every((ability: unknown): ability is string => typeof ability === "string"))
-                    throw new Error("PokeAPI returned an invalid ability list");
+                if (controller.signal.aborted)
+                    return;
 
                 setAbilityOptions({
                     typeKey: selectedTypeKey,
-                    abilities: payloadAbilities,
+                    abilities,
                     error: null,
                 });
-                setAbilityName((current) => payloadAbilities.includes(current) ? current : "");
+                setAbilityName((current) => abilities.includes(current) ? current : "");
             }
             catch (err)
             {
