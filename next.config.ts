@@ -1,23 +1,16 @@
 import type { NextConfig } from "next";
 
 const isPagesExport = process.env.PAGES_EXPORT === "true";
+const pagesPath = process.env.PAGES_BASE_PATH || undefined;
 
-const nextConfig: NextConfig = {
-    ...(isPagesExport
-        ? {
-              output: "export",
-              basePath: process.env.PAGES_BASE_PATH || undefined,
-              images: {
-                  unoptimized: true,
-              },
-          }
-        : {
-              cacheComponents: true,
-              partialPrefetching: true,
-          }),
+
+// ==================================================
+// Default configuration for Next.js
+const defaultConfig: NextConfig = {
     experimental: {
         agentFeedback: true,
     },
+
     turbopack: {
         rules: {
             "*.css": {
@@ -27,5 +20,32 @@ const nextConfig: NextConfig = {
         },
     },
 };
+
+
+// ==================================================
+// GitHub Pages config (overwrites defaults)
+const pagesConfig: NextConfig = {
+    output: "export",
+    basePath: pagesPath,
+    images: {
+        unoptimized: true
+    },
+};
+
+
+// ==================================================
+// Local build + deploy config (overwrites defaults)
+const appConfig: NextConfig = {
+    cacheComponents: true,
+    partialPrefetching: true,
+};
+
+
+// ==================================================
+// Build and return final configuration
+const nextConfig: NextConfig = {};
+Object.assign(nextConfig, defaultConfig, isPagesExport
+    ? pagesConfig
+    : appConfig);
 
 export default nextConfig;

@@ -1,7 +1,23 @@
 {
     "name": "dex",
-    "version": "0.1.0",
     "private": true,
+    "version": "0.1.0",
+    "description": "A fast, informative, and beautiful Pokédex viewer built with Next.js and PokéAPI.",
+    "keywords": [
+        "nextjs",
+        "pokeapi",
+        "pokedex",
+        "pokemon",
+        "react"
+    ],
+    "homepage": "https://github.com/ayvacs/dex",
+    "bugs": "https://github.com/ayvacs/dex/issues",
+    "license": "Unlicense",
+    "author": "ayvacs (https://github.com/ayvacs)",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/ayvacs/dex.git"
+    },
     "scripts": {
         "dev": "next dev",
         "build": "next build",
