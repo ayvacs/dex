@@ -6,7 +6,7 @@
 // Imports
 // ==============================
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getTypeStyle } from "../pokedex/typeStyles";
 import type { PokemonTypeInfo } from "./types";
 
@@ -22,6 +22,13 @@ interface MultiplierBucket
     description: string;
     badgeClass: string;
     types: PokemonTypeInfo[];
+}
+
+interface AbilityTypeEffect
+{
+    immunities?: string[];
+    typeMultipliers?: Record<string, number>;
+    superEffectiveMultiplier?: number;
 }
 
 
@@ -105,6 +112,26 @@ const OFFENSE_BUCKET_META: Array<{
     },
 ];
 
+const ABILITY_TYPE_EFFECTS: Record<string, AbilityTypeEffect> = {
+    "dry-skin":         { immunities: ["water"], typeMultipliers: { fire: 1.25 }, },
+    "earth-eater":      { immunities: ["ground"] },
+    "flash-fire":       { immunities: ["fire"] },
+    "heatproof":        { typeMultipliers: { fire: 0.5 } },
+    "levitate":         { immunities: ["ground"] },
+    "lightning-rod":    { immunities: ["electric"] },
+    "motor-drive":      { immunities: ["electric"] },
+    "prism-armor":      { superEffectiveMultiplier: 0.75 },
+    "purifying-salt":   { typeMultipliers: { ghost: 0.5 } },
+    "sap-sipper":       { immunities: ["grass"] },
+    "solid-rock":       { superEffectiveMultiplier: 0.75 },
+    "storm-drain":      { immunities: ["water"] },
+    "thick-fat":        { typeMultipliers: { fire: 0.5, ice: 0.5 } },
+    "volt-absorb":      { immunities: ["electric"] },
+    "water-absorb":     { immunities: ["water"] },
+    "water-bubble":     { typeMultipliers: { fire: 0.5 } },
+    "well-baked-body":  { immunities: ["fire"] },
+};
+
 
 // ==============================
 // Helpers
@@ -138,29 +165,66 @@ function getSingleOffenseMultiplier(attacker: PokemonTypeInfo, defenderName: str
 function buildDefenseBuckets(
     allTypes: PokemonTypeInfo[],
     primary: PokemonTypeInfo,
-    secondary: PokemonTypeInfo | null
+    secondary: PokemonTypeInfo | null,
+    abilityName: string
 ): MultiplierBucket[]
 {
+    const abilityEffect = ABILITY_TYPE_EFFECTS[abilityName];
     const grouped = new Map<number, PokemonTypeInfo[]>();
-    for (const meta of DEFENSE_BUCKET_META)
-        grouped.set(meta.multiplier, []);
 
     for (const attacker of allTypes)
     {
         const m1 = getSingleDefenseMultiplier(primary, attacker.name);
         const m2 = secondary ? getSingleDefenseMultiplier(secondary, attacker.name) : 1;
-        const total = m1 * m2;
-        const list = grouped.get(total);
-        if (list)
-            list.push(attacker);
+        let total = m1 * m2;
+
+        if (abilityEffect?.immunities?.includes(attacker.name))
+            total = 0;
+        else
+        {
+            total *= abilityEffect?.typeMultipliers?.[attacker.name] ?? 1;
+            if (total > 1 && abilityEffect?.superEffectiveMultiplier)
+                total *= abilityEffect.superEffectiveMultiplier;
+        }
+
+        const list = grouped.get(total) ?? [];
+        list.push(attacker);
+        grouped.set(total, list);
     }
 
-    return DEFENSE_BUCKET_META
-        .map((meta) => ({
-            ...meta,
-            types: grouped.get(meta.multiplier) ?? [],
-        }))
-        .filter((bucket) => bucket.types.length > 0);
+    return [...grouped.entries()]
+        .sort(([a], [b]) => {
+            const order = (multiplier: number) => {
+                if (multiplier > 1)
+                    return [0, -multiplier];
+                if (multiplier === 0.5)
+                    return [1, 0];
+                if (multiplier === 0.25)
+                    return [2, 0];
+                if (multiplier > 0 && multiplier < 1)
+                    return [3, -multiplier];
+                if (multiplier === 0)
+                    return [4, 0];
+                return [5, 0];
+            };
+            const [groupA, valueA] = order(a);
+            const [groupB, valueB] = order(b);
+            return groupA - groupB || valueA - valueB;
+        })
+        .map(([multiplier, matchedTypes]) => {
+            const standardMeta = DEFENSE_BUCKET_META.find((meta) => meta.multiplier === multiplier);
+            const formattedMultiplier = Number(multiplier.toFixed(2)).toString();
+            return {
+                multiplier,
+                label: standardMeta?.label ?? `${formattedMultiplier}×`,
+                description: standardMeta?.description ?? (
+                    multiplier > 1 ? "Weak" : multiplier === 0 ? "Immune" : "Resistant"
+                ),
+                badgeClass: standardMeta?.badgeClass
+                    ?? (multiplier > 1 ? "bg-orange-500 text-white" : "bg-emerald-600 text-white"),
+                types: matchedTypes,
+            };
+        });
 }
 
 // Groups all types into offensive multiplier buckets for a single attacking type.
@@ -261,6 +325,13 @@ export function TypeMatchupCalculator({
 {
     const [primaryName,   setPrimaryName]   = useState<string>("");
     const [secondaryName, setSecondaryName] = useState<string>("");
+    const [abilityName,   setAbilityName]   = useState<string>("");
+    const [teraTypeName,  setTeraTypeName]  = useState<string>("");
+    const [abilityOptions, setAbilityOptions] = useState<{
+        typeKey: string;
+        abilities: string[];
+        error: string | null;
+    }>({ typeKey: "", abilities: [], error: null });
 
     const typeByName = useMemo(
         () => new Map(types.map((t) => [t.name, t])),
@@ -273,12 +344,68 @@ export function TypeMatchupCalculator({
     const secondaryType = (primaryType && secondaryName && secondaryName !== primaryType.name)
         ? (typeByName.get(secondaryName) ?? null)
         : null;
+    const teraType = teraTypeName ? (typeByName.get(teraTypeName) ?? null) : null;
+    const defensivePrimaryType = teraType ?? primaryType;
+    const defensiveSecondaryType = teraType ? null : secondaryType;
+    const selectedTypeKey = [primaryType?.name, secondaryType?.name].filter(Boolean).join(",");
+    const availableAbilities = abilityOptions.typeKey === selectedTypeKey
+        ? abilityOptions.abilities
+        : [];
+    const abilitiesLoading = Boolean(selectedTypeKey) && abilityOptions.typeKey !== selectedTypeKey;
+    const abilitiesError = abilityOptions.typeKey === selectedTypeKey ? abilityOptions.error : null;
+    const selectedAbility = availableAbilities.includes(abilityName) ? abilityName : "";
+    const hasModeledAbilityEffect = Boolean(ABILITY_TYPE_EFFECTS[selectedAbility]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        if (!selectedTypeKey)
+            return () => controller.abort();
+
+        async function loadAbilities()
+        {
+            try
+            {
+                const response = await fetch(
+                    `/api/type-matchup/abilities?types=${encodeURIComponent(selectedTypeKey)}`,
+                    { signal: controller.signal }
+                );
+                const payload = await response.json() as { abilities?: unknown; error?: unknown };
+                if (!response.ok)
+                    throw new Error(
+                        typeof payload.error === "string" ? payload.error : "Failed to load abilities"
+                    );
+                const payloadAbilities: unknown = payload.abilities;
+                if (!Array.isArray(payloadAbilities)
+                 || !payloadAbilities.every((ability: unknown): ability is string => typeof ability === "string"))
+                    throw new Error("PokeAPI returned an invalid ability list");
+
+                setAbilityOptions({
+                    typeKey: selectedTypeKey,
+                    abilities: payloadAbilities,
+                    error: null,
+                });
+                setAbilityName((current) => payloadAbilities.includes(current) ? current : "");
+            }
+            catch (err)
+            {
+                if (!controller.signal.aborted)
+                    setAbilityOptions({
+                        typeKey: selectedTypeKey,
+                        abilities: [],
+                        error: err instanceof Error ? err.message : "Failed to load abilities",
+                    });
+            }
+        }
+
+        void loadAbilities();
+        return () => controller.abort();
+    }, [selectedTypeKey]);
 
     const defenseBuckets = useMemo(() => {
-        if (!primaryType)
+        if (!defensivePrimaryType)
             return [];
-        return buildDefenseBuckets(types, primaryType, secondaryType);
-    }, [types, primaryType, secondaryType]);
+        return buildDefenseBuckets(types, defensivePrimaryType, defensiveSecondaryType, selectedAbility);
+    }, [types, defensivePrimaryType, defensiveSecondaryType, selectedAbility]);
 
     const primaryOffenseBuckets = useMemo(() => {
         if (!primaryType)
@@ -378,7 +505,7 @@ export function TypeMatchupCalculator({
                                 )}
                             </>
                         ) : (
-                            <span className="text-xs opacity-60">Select 1 or 2 types below</span>
+                            <span className="text-xs opacity-60">(select a type or two below)</span>
                         )}
                     </div>
 
@@ -440,6 +567,55 @@ export function TypeMatchupCalculator({
                         );
                     })}
                 </div>
+
+                <div className="grid grid-cols-1 gap-3 border-t border-neutral-200/70 pt-3 sm:grid-cols-2 dark:border-neutral-800/70">
+                    <label className="flex flex-col gap-1.5 text-xs font-semibold">
+                        Ability
+                        <select
+                            value={selectedAbility}
+                            onChange={(event) => setAbilityName(event.target.value)}
+                            disabled={!primaryType || abilitiesLoading || availableAbilities.length === 0}
+                            className="w-full rounded-lg border border-neutral-300 bg-white/80 px-3 py-2 text-sm font-normal capitalize dark:border-neutral-700 dark:bg-neutral-900/80">
+                            <option value="">
+                                {abilitiesLoading
+                                    ? "Loading abilities..."
+                                    : !primaryType
+                                        ? "Select a type first"
+                                        : availableAbilities.length === 0
+                                            ? "No abilities available"
+                                            : "No ability selected"}
+                            </option>
+                            {availableAbilities.map((ability) => (
+                                <option key={ability} value={ability}>
+                                    {ability.replace(/-/g, " ")}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="flex flex-col gap-1.5 text-xs font-semibold">
+                        Tera Type
+                        <select
+                            value={teraTypeName}
+                            onChange={(event) => setTeraTypeName(event.target.value)}
+                            className="w-full rounded-lg border border-neutral-300 bg-white/80 px-3 py-2 text-sm font-normal capitalize dark:border-neutral-700 dark:bg-neutral-900/80">
+                            <option value="">No Tera Type</option>
+                            {types.map((type) => (
+                                <option key={type.name} value={type.name}>{type.name}</option>
+                            ))}
+                        </select>
+                    </label>
+                </div>
+                <p className="text-xs opacity-60">
+                    Tera Type replaces your defensive typing.&nbsp;
+                    <u><a
+                        target="_blank"
+                        href="https://www.reddit.com/r/PokemonScarletViolet/s/hTh4garMAd">How does it work?</a></u>
+                </p>
+                {abilitiesError && (
+                    <p role="alert" className="text-xs text-red-600">
+                        Unable to load abilities: {abilitiesError}
+                    </p>
+                )}
             </section>
 
             {primaryType ? (
@@ -448,6 +624,11 @@ export function TypeMatchupCalculator({
                     <section className="flex flex-col gap-3">
                         <div className="flex flex-col gap-0.5 px-1">
                             <h2 className="text-lg font-bold">Defense</h2>
+                            {teraType && (
+                                <p className="text-xs opacity-70">
+                                    Defending as {teraType.name} while Terastallized
+                                </p>
+                            )}
                         </div>
                         <MultiplierBucketList buckets={defenseBuckets} />
                     </section>

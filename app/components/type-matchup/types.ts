@@ -29,6 +29,25 @@ export interface TypeDetailApiResponse
     id: number;
     name: string;
     damage_relations: TypeDamageRelations;
+    pokemon: Array<{
+        slot: number;
+        pokemon: {
+            name: string;
+            url: string;
+        };
+    }>;
+}
+
+// Response shape from a PokeAPI `/pokemon/{id or name}` endpoint's ability entries.
+export interface PokemonAbilityApiResponse
+{
+    abilities: Array<{
+        ability: {
+            name: string;
+        };
+        is_hidden: boolean;
+        slot: number;
+    }>;
 }
 
 

@@ -8,6 +8,7 @@
 import { REVALIDATE_SECONDS, TYPE_LIST_URL } from "../pokedex/api";
 import type { TypeListResponse } from "../pokedex/types";
 import type {
+    PokemonAbilityApiResponse,
     PokemonTypeInfo,
     TypeDamageRelations,
     TypeDetailApiResponse,
@@ -94,4 +95,54 @@ export async function fetchAllTypes(): Promise<TypeMatchupLoadResult>
             error: err instanceof Error ? err.message : "Failed to load Pokémon types",
         };
     }
+}
+
+// Fetches abilities from Pokémon that have every selected type.
+export async function fetchAbilitiesForTypes(typeNames: string[]): Promise<string[]>
+{
+    if (typeNames.length < 1 || typeNames.length > 2 || new Set(typeNames).size !== typeNames.length)
+        throw new Error("Select one or two different Pokémon types");
+
+    const typeDetails = await Promise.all(
+        typeNames.map((name) =>
+            fetchCachedJson<TypeDetailApiResponse>(`${TYPE_LIST_URL}${encodeURIComponent(name)}/`, `type ${name}`)
+        )
+    );
+    if (typeDetails.some((type) => type.id >= 10000 || !hasBattleDamageRelations(type.damage_relations)))
+        throw new Error("One or more selected types are not supported");
+
+    const pokemonTypes = new Map<string, { url: string; types: Set<string> }>();
+    for (const type of typeDetails)
+    {
+        for (const entry of type.pokemon ?? [])
+        {
+            const current = pokemonTypes.get(entry.pokemon.name) ?? {
+                url: entry.pokemon.url,
+                types: new Set<string>(),
+            };
+            current.types.add(type.name);
+            pokemonTypes.set(entry.pokemon.name, current);
+        }
+    }
+
+    const matchingPokemon = [...pokemonTypes.values()]
+        .filter((pokemon) => typeNames.every((name) => pokemon.types.has(name)));
+    const abilities = new Set<string>();
+
+    for (let index = 0; index < matchingPokemon.length; index += 12)
+    {
+        const batch = matchingPokemon.slice(index, index + 12);
+        const pokemonDetails = await Promise.all(
+            batch.map(({ url }) =>
+                fetchCachedJson<PokemonAbilityApiResponse>(url, "Pokémon abilities")
+            )
+        );
+        for (const pokemon of pokemonDetails)
+        {
+            for (const entry of pokemon.abilities ?? [])
+                abilities.add(entry.ability.name);
+        }
+    }
+
+    return [...abilities].sort((a, b) => a.localeCompare(b));
 }
