@@ -9,7 +9,8 @@
 import { useState } from "react";
 import { PokemonDetailModal } from "./PokemonDetailModal";
 import { PokemonSprite } from "./PokemonSprite";
-import { type GenerationSection, type PokemonItem, getTypeStyle } from "./pokedexData";
+import { getTypeStyle } from "./typeStyles";
+import type { GenerationSection, PokemonItem } from "./types";
 
 
 // ==============================

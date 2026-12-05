@@ -7,7 +7,7 @@
 // ==============================
 
 import { useEffect, useRef, useState } from "react";
-import { IMAGE_SIZE_PX } from "./pokedexData";
+import { IMAGE_SIZE_PX } from "./api";
 
 
 // ==============================

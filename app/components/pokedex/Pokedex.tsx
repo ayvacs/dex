@@ -7,7 +7,7 @@
 // ==============================
 
 import { PokedexGrid } from "./PokedexGrid";
-import { IMAGE_SIZE_PX, SKELETON_ROWS, fetchPokedexByGeneration } from "./pokedexData";
+import { IMAGE_SIZE_PX, SKELETON_ROWS, fetchPokedexByGeneration } from "./api";
 
 
 // ==============================

@@ -2,7 +2,7 @@
 
 
 import { Suspense } from "react";
-import { Pokedex, PokedexSkeleton } from "./components/Pokedex";
+import { Pokedex, PokedexSkeleton } from "./components/pokedex";
 
 export default function Home() {
     return (

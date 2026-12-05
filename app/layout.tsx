@@ -8,7 +8,7 @@
 
 import type { Metadata } from "next";
 import { Merriweather_Sans } from 'next/font/google';
-import { TopBar } from "./components/TopBar";
+import { TopBar } from "./components/layout";
 import "./globals.css";
 
 

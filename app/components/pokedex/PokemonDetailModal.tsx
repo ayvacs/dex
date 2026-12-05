@@ -7,13 +7,10 @@
 
 import { useEffect, useState } from "react";
 import { PokemonSprite } from "./PokemonSprite";
-import {
-    IMAGE_SIZE_PX,
-    type PokemonDetail,
-    type PokemonItem,
-    fetchPokemonDetail,
-    getTypeStyle,
-} from "./pokedexData";
+import { IMAGE_SIZE_PX } from "./api";
+import { fetchPokemonDetail } from "./detail";
+import { getTypeStyle } from "./typeStyles";
+import type { PokemonDetail, PokemonItem } from "./types";
 
 
 // ==============================
