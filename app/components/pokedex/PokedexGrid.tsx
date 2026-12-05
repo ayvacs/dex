@@ -6,7 +6,7 @@
 // Imports
 // ==============================
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PokemonDetailModal } from "./PokemonDetailModal";
 import { PokemonSprite } from "./PokemonSprite";
 import { getTypeStyle } from "./typeStyles";
@@ -117,6 +117,41 @@ export function PokedexGrid({
 {
     const [selected, setSelected] = useState<PokemonItem | null>(null);
 
+    useEffect(() => {
+        function syncSelectedFromUrl()
+        {
+            const pokemonId = new URLSearchParams(window.location.hash.slice(1)).get("pokemon");
+            const match = sections
+                .flatMap((section) => section.items)
+                .find((item) => item.id === pokemonId);
+            setSelected(match ?? null);
+        }
+
+        syncSelectedFromUrl();
+        window.addEventListener("hashchange", syncSelectedFromUrl);
+        return () => window.removeEventListener("hashchange", syncSelectedFromUrl);
+    }, [sections]);
+
+    function selectPokemon(pokemon: PokemonItem)
+    {
+        const url = new URL(window.location.href);
+        url.hash = new URLSearchParams({ pokemon: pokemon.id }).toString();
+        window.history.replaceState(null, "", url);
+        setSelected(pokemon);
+    }
+
+    function closePokemon()
+    {
+        if (selected) {
+            const url = new URL(window.location.href);
+            if (new URLSearchParams(url.hash.slice(1)).get("pokemon") === selected.id) {
+                url.hash = "";
+                window.history.replaceState(null, "", url);
+            }
+        }
+        setSelected(null);
+    }
+
     return (
         // wrap everything in a Fragment (invisible wrapper)
         // Because we can only react one single dom element
@@ -132,7 +167,7 @@ export function PokedexGrid({
                     <GenerationGrid
                         section={section}
                         className={className}
-                        onSelect={setSelected}
+                        onSelect={selectPokemon}
                     />
                 </div>
             ))}
@@ -142,7 +177,7 @@ export function PokedexGrid({
                 <PokemonDetailModal
                     key={selected.id}
                     pokemon={selected}
-                    onClose={() => setSelected(null)}
+                    onClose={closePokemon}
                 />
             )}
         </>

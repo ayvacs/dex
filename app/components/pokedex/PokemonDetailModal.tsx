@@ -270,6 +270,8 @@ function PokemonModalHeader({
     displayImage,
     isShiny,
     onToggleShiny,
+    onCopyLink,
+    copyStatus,
     onClose,
 }: {
     pokemon: PokemonItem;
@@ -279,6 +281,8 @@ function PokemonModalHeader({
     displayImage: string | null;
     isShiny: boolean;
     onToggleShiny: () => void;
+    onCopyLink: () => void;
+    copyStatus: string;
     onClose: () => void;
 })
 {
@@ -338,6 +342,19 @@ function PokemonModalHeader({
                         isShiny={isShiny}
                         onToggleShiny={onToggleShiny}
                     />
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={onCopyLink}
+                            className="rounded-md bg-black/10 px-2 py-0.5 text-xs font-medium transition hover:bg-black/15 dark:bg-white/10 dark:hover:bg-white/15">
+                            Copy link
+                        </button>
+                        {copyStatus && (
+                            <span role="status" className="text-xs opacity-70">
+                                {copyStatus}
+                            </span>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>
@@ -560,9 +577,26 @@ export function PokemonDetailModal({
     const fontsReady = useFontsReady();
     const { detail, error } = usePokemonDetail(pokemon.id, pokemon.imageUrl);
     const [isShiny, setIsShiny] = useState(false);
+    const [copyStatus, setCopyStatus] = useState("");
 
     useEscapeKey(onClose);
     useLockBodyScroll();
+
+    async function copyPokemonLink()
+    {
+        const url = new URL(window.location.href);
+        url.hash = new URLSearchParams({ pokemon: pokemon.id }).toString();
+
+        try
+        {
+            await navigator.clipboard.writeText(url.toString());
+            setCopyStatus("Link copied.");
+        }
+        catch
+        {
+            setCopyStatus("Could not copy link. Check clipboard permissions.");
+        }
+    }
 
     if (!fontsReady)
         return null;
@@ -590,6 +624,8 @@ export function PokemonDetailModal({
                     displayImage={displayImage}
                     isShiny={isShiny}
                     onToggleShiny={() => setIsShiny((prev) => !prev)}
+                    onCopyLink={copyPokemonLink}
+                    copyStatus={copyStatus}
                     onClose={onClose}
                 />
 

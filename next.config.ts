@@ -7,6 +7,8 @@ const pagesPath = process.env.PAGES_BASE_PATH || undefined;
 // ==================================================
 // Default configuration for Next.js
 const defaultConfig: NextConfig = {
+    allowedDevOrigins: [ "localhost" ],
+
     experimental: {
         agentFeedback: true,
     },
