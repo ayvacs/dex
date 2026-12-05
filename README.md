@@ -36,6 +36,6 @@ We follow the [PokéAPI fair use policy](https://pokeapi.co/v2#fair-use-policy).
 
 ```bash
 npm i           # install dependencies
+npm run dev     # run development server
 npm run build   # build to .next/server/app/
-npm run start   # run development server
 ```
